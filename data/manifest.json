@@ -1,0 +1,22 @@
+{
+  "generatedAt": "seed-stable",
+  "boards": 40,
+  "decks": {
+    "legacyBytes": 63431673,
+    "modernBytes": 28599495
+  },
+  "upgrade": {
+    "upgradedIndex": 6,
+    "amnesiacIndex": 11
+  },
+  "eras": {
+    "legacy": "1900-1999",
+    "modern": "2000-2099"
+  },
+  "brushNames": [
+    "ink",
+    "chalk",
+    "marker",
+    "pixel"
+  ]
+}
