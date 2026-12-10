@@ -120,6 +120,61 @@ export function readPointsAt(buf, offset, length) {
   return readPoints(buf.subarray(offset, offset + length));
 }
 
+// Sample points at `stride`, reading each 6-byte record in place. Skips runs of
+// identical consecutive coordinates too. Used by the preview path, where the
+// 60 MiB decks pad a stroke by repeating its last point thousands of times.
+export function readPointsSampled(buf, offset, length, stride = 1) {
+  const end = Math.min(offset + length, buf.length);
+  const out = [];
+  let lx = -1, ly = -1;
+  for (let p = offset, i = 0; p + 6 <= end; p += 6, i++) {
+    if (stride > 1 && i % stride !== 0) continue;
+    const x = buf[p] | (buf[p + 1] << 8);
+    const y = buf[p + 2] | (buf[p + 3] << 8);
+    if (x === lx && y === ly) continue; // padded repeat of the last point
+    lx = x; ly = y;
+    out.push([x, y, (buf[p + 4] | (buf[p + 5] << 8)) / 1000]);
+  }
+  return out;
+}
+
+// Read a stroke's *meaningful* geometry: every point that changes position,
+// optionally capped to at most `maxPoints` evenly spread samples. Padding
+// (repeated coordinates) is dropped before sampling, so a short genuine
+// stroke keeps all its shape while a padded 19 600-point stroke is thinned
+// without losing its path.
+export function readPointsMeaningful(buf, offset, length, maxPoints = Infinity) {
+  const end = Math.min(offset + length, buf.length);
+  const total = Math.max(0, Math.floor((end - offset) / 6));
+  // Gather distinct-in-position indices first.
+  const idx = [];
+  let lx = -1, ly = -1;
+  for (let p = offset, i = 0; p + 6 <= end; p += 6, i++) {
+    const x = buf[p] | (buf[p + 1] << 8);
+    const y = buf[p + 2] | (buf[p + 3] << 8);
+    if (x === lx && y === ly) continue;
+    lx = x; ly = y;
+    idx.push(i);
+  }
+  if (!idx.length) return [];
+  const step = maxPoints === Infinity || idx.length <= maxPoints ? 1 : idx.length / maxPoints;
+  const out = [];
+  for (let k = 0; k < idx.length; k += step) {
+    const i = idx[Math.floor(k)];
+    const p = offset + i * 6;
+    out.push([buf[p] | (buf[p + 1] << 8), buf[p + 2] | (buf[p + 3] << 8), (buf[p + 4] | (buf[p + 5] << 8)) / 1000]);
+  }
+  // Always keep the final point so the drawn path ends where it should.
+  if (idx.length > 1) {
+    const last = idx[idx.length - 1];
+    const p = offset + last * 6;
+    const lp = [buf[p] | (buf[p + 1] << 8), buf[p + 2] | (buf[p + 3] << 8), (buf[p + 4] | (buf[p + 5] << 8)) / 1000];
+    const tail = out[out.length - 1];
+    if (!tail || tail[0] !== lp[0] || tail[1] !== lp[1]) out.push(lp);
+  }
+  return out;
+}
+
 function readPoints(b) {
   const n = Math.floor(b.length / 6);
   const out = new Array(n);

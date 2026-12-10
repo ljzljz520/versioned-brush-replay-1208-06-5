@@ -104,20 +104,21 @@ function hashPoints(pts) {
 //   * unsupported      : genuinely unsupported fields, must be reported, never dropped silently
 //   * mismatch         : a stroke one export has and the other does not -> hard error
 export function reconcile(transcript, replay, model) {
-  const t = new Map(transcript.lines.map((l) => [l.idx, l]));
-  const r = new Map(replay.frames.map((f) => [f.idx, f]));
+  const key = (x) => `${x.board ?? '?'}#${x.idx ?? '?'}`;
+  const t = new Map(transcript.lines.map((l) => [key(l), l]));
+  const r = new Map(replay.frames.map((f) => [key(f), f]));
   const mismatches = [];
   const missingInReplay = [];
   const missingInTranscript = [];
-  for (const [idx, line] of t) {
-    if (!r.has(idx)) { missingInReplay.push(idx); continue; }
-    const f = r.get(idx);
+  for (const [k, line] of t) {
+    if (!r.has(k)) { missingInReplay.push(k); continue; }
+    const f = r.get(k);
     if (line.epoch !== f.epoch || line.brush !== f.brush || line.render !== f.render ||
         line.geometry.length !== f.points) {
-      mismatches.push({ idx, transcript: { epoch: line.epoch, brush: line.brush, render: line.render }, replay: { epoch: f.epoch, brush: f.brush, render: f.render } });
+      mismatches.push({ stroke: k, transcript: { epoch: line.epoch, brush: line.brush, render: line.render }, replay: { epoch: f.epoch, brush: f.brush, render: f.render } });
     }
   }
-  for (const idx of r.keys()) if (!t.has(idx)) missingInTranscript.push(idx);
+  for (const k of r.keys()) if (!t.has(k)) missingInTranscript.push(k);
 
   // Legacy-era strokes must be dashed and modern-era strokes glow: the collision
   // rule, checked on BOTH exports.

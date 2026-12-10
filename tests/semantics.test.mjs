@@ -86,7 +86,7 @@ test('per-stroke transcript and full replay agree on every exportable stroke', a
   assert.equal(rec.transcriptStrokes, rec.replayFrames);
   // Every stroke appears in both, with matching epoch and brush.
   for (const line of transcript.lines) {
-    const f = replay.frames.find((x) => x.idx === line.idx);
+    const f = replay.frames.find((x) => x.idx === line.idx && x.board === line.board);
     assert.ok(f);
     assert.equal(line.epoch, f.epoch);
     assert.equal(line.brush, f.brush);
